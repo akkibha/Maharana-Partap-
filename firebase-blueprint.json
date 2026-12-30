@@ -1,0 +1,257 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated buyer, seller, or admin user profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Granted administrator entry checked by Firestore rules.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "CarListing": {
+      "title": "CarListing",
+      "description": "Certified pre-owned vehicle listed on the Rajwat marketplace.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "make": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "year": { "type": "integer" },
+        "price": { "type": "number" },
+        "emiMonthly": { "type": "number" },
+        "fuelType": { "type": "string", "enum": ["Petrol", "Diesel", "Electric", "Hybrid", "CNG"] },
+        "transmission": { "type": "string", "enum": ["Automatic", "Manual"] },
+        "bodyType": { "type": "string", "enum": ["SUV", "Sedan", "Hatchback"] },
+        "kmDriven": { "type": "integer" },
+        "owners": { "type": "integer" },
+        "regNumber": { "type": "string", "minLength": 4, "maxLength": 20, "pattern": "^[A-Z0-9\\-]+$" },
+        "city": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "hub": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "color": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Available", "Reserved", "Sold"] },
+        "featured": { "type": "boolean" },
+        "checksPassed": { "type": "integer" },
+        "highlights": { "type": "array", "description": "Up to 8 key inspection highlights." },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "make", "model", "year", "price", "emiMonthly", "fuelType", "transmission", "bodyType", "kmDriven", "owners", "regNumber", "city", "hub", "color", "imageUrl", "status", "featured", "checksPassed", "highlights", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Sell, buy, or test-drive DSA lead with gatecode and inspection scheduling.",
+      "type": "object",
+      "properties": {
+        "gatecode": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[A-Z0-9\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["sell", "buy", "test_drive"] },
+        "carId": { "type": "string", "maxLength": 128 },
+        "regNumber": { "type": "string", "minLength": 4, "maxLength": 20, "pattern": "^[A-Z0-9\\-]+$" },
+        "vehicleTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "year": { "type": "integer" },
+        "fuelType": { "type": "string", "maxLength": 20 },
+        "transmission": { "type": "string", "maxLength": 20 },
+        "kmDriven": { "type": "integer" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 20 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 50 },
+        "inspectionDate": { "type": "string", "maxLength": 20 },
+        "inspectionSlot": { "type": "string", "maxLength": 30 },
+        "askingPrice": { "type": "number" },
+        "offerPrice": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "Inspected", "Negotiating", "Traded", "No Response", "No Call", "Closed"] },
+        "followUpNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gatecode", "userId", "type", "carId", "regNumber", "vehicleTitle", "year", "fuelType", "transmission", "kmDriven", "customerName", "phone", "email", "city", "inspectionDate", "inspectionSlot", "askingPrice", "offerPrice", "status", "followUpNote", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Booking token or full payment record for a car reservation.",
+      "type": "object",
+      "properties": {
+        "receiptNo": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "carId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "carTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "regNumber": { "type": "string", "minLength": 4, "maxLength": 20, "pattern": "^[A-Z0-9\\-]+$" },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "buyerEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "buyerPhone": { "type": "string", "minLength": 7, "maxLength": 20 },
+        "paymentType": { "type": "string", "enum": ["token", "full"] },
+        "paymentMethod": { "type": "string", "enum": ["upi", "card", "netbanking"] },
+        "maskedRef": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "baseAmount": { "type": "number" },
+        "handlingFee": { "type": "number" },
+        "gstAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "gatewayOrderId": { "type": "string", "minLength": 4, "maxLength": 80 },
+        "gatewayPaymentId": { "type": "string", "minLength": 4, "maxLength": 80 },
+        "mode": { "type": "string", "enum": ["live", "test"] },
+        "status": { "type": "string", "enum": ["Pending", "Authorized", "Completed", "Refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["receiptNo", "carId", "carTitle", "regNumber", "buyerId", "buyerName", "buyerEmail", "buyerPhone", "paymentType", "paymentMethod", "maskedRef", "baseAmount", "handlingFee", "gstAmount", "totalAmount", "gatewayOrderId", "gatewayPaymentId", "mode", "status", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Live support conversation thread between a buyer/seller and Rajwat support desk.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "userPhoto": { "type": "string", "maxLength": 500 },
+        "participantRole": { "type": "string", "enum": ["buyer", "seller"] },
+        "carId": { "type": "string", "maxLength": 128 },
+        "carTitle": { "type": "string", "maxLength": 120 },
+        "lastMessage": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "unreadByAdmin": { "type": "integer" },
+        "unreadByUser": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "userEmail", "userPhoto", "participantRole", "carId", "carTitle", "lastMessage", "status", "unreadByAdmin", "unreadByUser", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a live support chat thread.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "senderRole": { "type": "string", "enum": ["user", "admin"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "GameLeaderboardEntry": {
+      "title": "GameLeaderboardEntry",
+      "description": "Publicly visible player ranking entry for Maharana Pratap: Legend of Mewar.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "totalScore": { "type": "integer" },
+        "highestLevel": { "type": "integer" },
+        "totalStars": { "type": "integer" },
+        "chauparWins": { "type": "integer" },
+        "totalMohurs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "photoURL", "totalScore", "highestLevel", "totalStars", "chauparWins", "totalMohurs", "updatedAt"]
+    },
+    "GameCloudSave": {
+      "title": "GameCloudSave",
+      "description": "Private cross-device cloud save for a signed-in player's campaign progress and armory upgrades.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "highestUnlocked": { "type": "integer" },
+        "totalMohurs": { "type": "integer" },
+        "totalScore": { "type": "integer" },
+        "chauparWins": { "type": "integer" },
+        "chauparMatches": { "type": "integer" },
+        "upgrades": { "type": "object" },
+        "levelStars": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "highestUnlocked", "totalMohurs", "totalScore", "chauparWins", "chauparMatches", "upgrades", "levelStars", "updatedAt"]
+    },
+    "ChauparRoom": {
+      "title": "ChauparRoom",
+      "description": "Real-time two-player online Chaupar (Pachisi) match room.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "guestUid": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "turn": { "type": "string", "enum": ["host", "guest"] },
+        "phase": { "type": "string", "enum": ["ROLL", "MOVE"] },
+        "hostPawns": { "type": "array" },
+        "guestPawns": { "type": "array" },
+        "shells": { "type": "array" },
+        "lastRoll": { "type": "integer" },
+        "lastMessage": { "type": "string", "maxLength": 180 },
+        "winnerUid": { "type": "string", "maxLength": 128 },
+        "winnerName": { "type": "string", "maxLength": 60 },
+        "moveCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "hostUid", "hostName", "guestUid", "guestName", "status", "turn", "phase", "hostPawns", "guestPawns", "shells", "lastRoll", "lastMessage", "winnerUid", "winnerName", "moveCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents readable only by the owner or admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator registry for RBAC checks."
+    },
+    "/cars/{carId}": {
+      "schema": { "$ref": "#/entities/CarListing" },
+      "description": "Public certified pre-owned vehicle catalog managed by admins."
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "DSA sell, buy, and test-drive leads readable only by owner or admins."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Booking token and full purchase transaction ledger readable only by buyer or admins."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Support chat threads between buyers/sellers and Rajwat desk."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside a support chat thread protected by parent thread ownership."
+    },
+    "/game_leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/GameLeaderboardEntry" },
+      "description": "Public online leaderboard entries (display names and stats only, no PII)."
+    },
+    "/game_saves/{userId}": {
+      "schema": { "$ref": "#/entities/GameCloudSave" },
+      "description": "Private cloud save documents for signed-in players."
+    },
+    "/chaupar_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/ChauparRoom" },
+      "description": "Real-time two-player online Chaupar match rooms."
+    }
+  }
+}

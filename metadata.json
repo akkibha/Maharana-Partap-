@@ -1,0 +1,8 @@
+{
+  "name": "Aklesh",
+  "description": "Rajwat — Certified pre-owned car marketplace, buy \u0026 sell platform, DSA leads dashboard, secure payment bookings, and live buyer-seller support founded by Mohit Rajawat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

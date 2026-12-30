@@ -1,0 +1,508 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isPlayerAuthenticated() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true
+        || request.auth.token.firebase.sign_in_provider == 'facebook.com'
+      );
+    }
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'akleshkumar83576@gmail.com';
+    }
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+    function isStr(v, minLen, maxLen) {
+      return v is string && v.size() >= minLen && v.size() <= maxLen;
+    }
+    function isValidHighlights(arr) {
+      return arr is list && arr.size() <= 8 && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 80));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'phone', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isStr(data.displayName, 1, 100)
+        && isStr(data.email, 3, 160)
+        && (!('photoURL' in data) || isStr(data.photoURL, 0, 500))
+        && (!('phone' in data) || isStr(data.phone, 0, 20))
+        && (data.role == 'user' || data.role == 'admin')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && isValidId(data.uid)
+        && isStr(data.email, 3, 160)
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidCar(data) {
+      return data.keys().hasAll(['title', 'make', 'model', 'year', 'price', 'emiMonthly', 'fuelType', 'transmission', 'bodyType', 'kmDriven', 'owners', 'regNumber', 'city', 'hub', 'color', 'imageUrl', 'status', 'featured', 'checksPassed', 'highlights', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'make', 'model', 'year', 'price', 'emiMonthly', 'fuelType', 'transmission', 'bodyType', 'kmDriven', 'owners', 'regNumber', 'city', 'hub', 'color', 'imageUrl', 'status', 'featured', 'checksPassed', 'highlights', 'createdBy', 'createdAt', 'updatedAt'])
+        && isStr(data.title, 3, 120)
+        && isStr(data.make, 2, 40)
+        && isStr(data.model, 1, 60)
+        && data.year is int && data.year >= 2000 && data.year <= 2030
+        && data.price is number && data.price > 0 && data.price <= 500000000
+        && data.emiMonthly is number && data.emiMonthly >= 0 && data.emiMonthly <= 50000000
+        && data.fuelType in ['Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG']
+        && data.transmission in ['Automatic', 'Manual']
+        && data.bodyType in ['SUV', 'Sedan', 'Hatchback']
+        && data.kmDriven is int && data.kmDriven >= 0 && data.kmDriven <= 1000000
+        && data.owners is int && data.owners >= 1 && data.owners <= 10
+        && isStr(data.regNumber, 4, 20) && data.regNumber.matches('^[A-Z0-9\\-]+$')
+        && isStr(data.city, 2, 40)
+        && isStr(data.hub, 2, 80)
+        && isStr(data.color, 2, 30)
+        && isStr(data.imageUrl, 0, 500)
+        && data.status in ['Available', 'Reserved', 'Sold']
+        && data.featured is bool
+        && data.checksPassed is int && data.checksPassed >= 0 && data.checksPassed <= 200
+        && isValidHighlights(data.highlights)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['gatecode', 'userId', 'type', 'carId', 'regNumber', 'vehicleTitle', 'year', 'fuelType', 'transmission', 'kmDriven', 'customerName', 'phone', 'email', 'city', 'inspectionDate', 'inspectionSlot', 'askingPrice', 'offerPrice', 'status', 'followUpNote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['gatecode', 'userId', 'type', 'carId', 'regNumber', 'vehicleTitle', 'year', 'fuelType', 'transmission', 'kmDriven', 'customerName', 'phone', 'email', 'city', 'inspectionDate', 'inspectionSlot', 'askingPrice', 'offerPrice', 'status', 'followUpNote', 'createdAt', 'updatedAt'])
+        && isStr(data.gatecode, 3, 20) && data.gatecode.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.userId)
+        && data.type in ['sell', 'buy', 'test_drive']
+        && isStr(data.carId, 0, 128)
+        && isStr(data.regNumber, 4, 20) && data.regNumber.matches('^[A-Z0-9\\-]+$')
+        && isStr(data.vehicleTitle, 2, 120)
+        && data.year is int && data.year >= 2000 && data.year <= 2030
+        && isStr(data.fuelType, 0, 20)
+        && isStr(data.transmission, 0, 20)
+        && data.kmDriven is int && data.kmDriven >= 0 && data.kmDriven <= 1000000
+        && isStr(data.customerName, 2, 100)
+        && isStr(data.phone, 7, 20)
+        && isStr(data.email, 3, 160)
+        && isStr(data.city, 2, 50)
+        && isStr(data.inspectionDate, 0, 20)
+        && isStr(data.inspectionSlot, 0, 30)
+        && data.askingPrice is number && data.askingPrice >= 0 && data.askingPrice <= 500000000
+        && data.offerPrice is number && data.offerPrice >= 0 && data.offerPrice <= 500000000
+        && data.status in ['Pending', 'Inspected', 'Negotiating', 'Traded', 'No Response', 'No Call', 'Closed']
+        && isStr(data.followUpNote, 0, 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['receiptNo', 'carId', 'carTitle', 'regNumber', 'buyerId', 'buyerName', 'buyerEmail', 'buyerPhone', 'paymentType', 'paymentMethod', 'maskedRef', 'baseAmount', 'handlingFee', 'gstAmount', 'totalAmount', 'gatewayOrderId', 'gatewayPaymentId', 'mode', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['receiptNo', 'carId', 'carTitle', 'regNumber', 'buyerId', 'buyerName', 'buyerEmail', 'buyerPhone', 'paymentType', 'paymentMethod', 'maskedRef', 'baseAmount', 'handlingFee', 'gstAmount', 'totalAmount', 'gatewayOrderId', 'gatewayPaymentId', 'mode', 'status', 'createdAt', 'updatedAt'])
+        && isStr(data.receiptNo, 4, 40) && data.receiptNo.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.carId)
+        && isStr(data.carTitle, 2, 120)
+        && isStr(data.regNumber, 4, 20) && data.regNumber.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.buyerId)
+        && isStr(data.buyerName, 2, 100)
+        && isStr(data.buyerEmail, 3, 160)
+        && isStr(data.buyerPhone, 7, 20)
+        && data.paymentType in ['token', 'full']
+        && data.paymentMethod in ['upi', 'card', 'netbanking']
+        && isStr(data.maskedRef, 3, 80)
+        && data.baseAmount is number && data.baseAmount > 0 && data.baseAmount <= 500000000
+        && data.handlingFee is number && data.handlingFee >= 0 && data.handlingFee <= 1000000
+        && data.gstAmount is number && data.gstAmount >= 0 && data.gstAmount <= 100000000
+        && data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 600000000
+        && isStr(data.gatewayOrderId, 4, 80)
+        && isStr(data.gatewayPaymentId, 4, 80)
+        && data.mode in ['live', 'test']
+        && data.status in ['Pending', 'Authorized', 'Completed', 'Refunded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChat(data) {
+      return data.keys().hasAll(['userId', 'userName', 'userEmail', 'userPhoto', 'participantRole', 'carId', 'carTitle', 'lastMessage', 'status', 'unreadByAdmin', 'unreadByUser', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'userName', 'userEmail', 'userPhoto', 'participantRole', 'carId', 'carTitle', 'lastMessage', 'status', 'unreadByAdmin', 'unreadByUser', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && isStr(data.userName, 1, 100)
+        && isStr(data.userEmail, 3, 160)
+        && isStr(data.userPhoto, 0, 500)
+        && data.participantRole in ['buyer', 'seller']
+        && isStr(data.carId, 0, 128)
+        && isStr(data.carTitle, 0, 120)
+        && isStr(data.lastMessage, 0, 300)
+        && data.status in ['open', 'resolved']
+        && data.unreadByAdmin is int && data.unreadByAdmin >= 0 && data.unreadByAdmin <= 1000
+        && data.unreadByUser is int && data.unreadByUser >= 0 && data.unreadByUser <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && isValidId(data.senderId)
+        && isStr(data.senderName, 1, 100)
+        && data.senderRole in ['user', 'admin']
+        && isStr(data.text, 1, 1000)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Private user profiles (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerified() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'user' || (incoming().role == 'admin' && isBootstrappedAdmin()));
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'phone', 'role', 'updatedAt']))
+          || (request.auth.uid == userId && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'phone', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Admin registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isVerified() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming()) && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isBootstrappedAdmin();
+    }
+
+    // Public certified car listings (admin managed)
+    match /cars/{carId} {
+      allow get: if isValidId(carId);
+      allow list: if true;
+      allow create: if isValidId(carId)
+        && isAdmin()
+        && isValidCar(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(carId)
+        && isAdmin()
+        && isValidCar(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'make', 'model', 'year', 'price', 'emiMonthly', 'fuelType', 'transmission', 'bodyType', 'kmDriven', 'owners', 'regNumber', 'city', 'hub', 'color', 'imageUrl', 'status', 'featured', 'checksPassed', 'highlights', 'updatedAt']);
+      allow delete: if isValidId(carId) && isAdmin();
+    }
+
+    // DSA Leads (PII restricted to owner or admin)
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isVerified() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(leadId)
+        && isVerified()
+        && isValidLead(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'Pending'
+        && incoming().offerPrice == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().carId == '' || exists(/databases/$(database)/documents/cars/$(incoming().carId)));
+      allow update: if isValidId(leadId)
+        && isVerified()
+        && isValidLead(incoming())
+        && incoming().userId == existing().userId
+        && incoming().gatecode == existing().gatecode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'offerPrice', 'followUpNote', 'inspectionDate', 'inspectionSlot', 'askingPrice', 'updatedAt']))
+          || (existing().userId == request.auth.uid && existing().status == 'Pending' && incoming().status == 'Pending' && incoming().offerPrice == existing().offerPrice && incoming().diff(existing()).affectedKeys().hasOnly(['inspectionDate', 'inspectionSlot', 'askingPrice', 'phone', 'updatedAt']))
+        );
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    // Transactions ledger (financial PII restricted to buyer or admin)
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && isVerified() && (existing().buyerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.buyerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(txId)
+        && isVerified()
+        && isValidTransaction(incoming())
+        && incoming().buyerId == request.auth.uid
+        && incoming().status in ['Pending', 'Authorized']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/cars/$(incoming().carId));
+      allow update: if isValidId(txId)
+        && isAdmin()
+        && isValidTransaction(incoming())
+        && incoming().buyerId == existing().buyerId
+        && incoming().carId == existing().carId
+        && incoming().receiptNo == existing().receiptNo
+        && incoming().totalAmount == existing().totalAmount
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Live Support Chat Threads
+    match /chats/{chatId} {
+      allow get: if isValidId(chatId) && isVerified() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(chatId)
+        && isVerified()
+        && isValidChat(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().unreadByUser == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(chatId)
+        && isVerified()
+        && isValidChat(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'status', 'unreadByAdmin', 'unreadByUser', 'updatedAt']))
+          || (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'unreadByAdmin', 'unreadByUser', 'updatedAt']))
+        );
+      allow delete: if isValidId(chatId) && isAdmin();
+
+      // Messages subcollection protected by Master Gate get()
+      match /messages/{messageId} {
+        allow get: if isValidId(chatId) && isValidId(messageId) && isVerified()
+          && (get(/databases/$(database)/documents/chats/$(chatId)).data.userId == request.auth.uid || isAdmin());
+        allow list: if isValidId(chatId) && isVerified()
+          && (get(/databases/$(database)/documents/chats/$(chatId)).data.userId == request.auth.uid || isAdmin());
+        allow create: if isValidId(chatId) && isValidId(messageId)
+          && isVerified()
+          && isValidMessage(incoming())
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time
+          && (
+            (isAdmin() && incoming().senderRole == 'admin' && exists(/databases/$(database)/documents/chats/$(chatId)))
+            || (get(/databases/$(database)/documents/chats/$(chatId)).data.userId == request.auth.uid && incoming().senderRole == 'user')
+          );
+        allow update: if false;
+        allow delete: if isValidId(chatId) && isValidId(messageId) && isAdmin();
+      }
+    }
+
+    // --- Maharana Pratap Online Game Blueprints ---
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'totalScore', 'highestLevel', 'totalStars', 'chauparWins', 'totalMohurs', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'totalScore', 'highestLevel', 'totalStars', 'chauparWins', 'totalMohurs', 'updatedAt'])
+        && isValidId(data.uid)
+        && isStr(data.displayName, 1, 60)
+        && isStr(data.photoURL, 0, 500)
+        && data.totalScore is int && data.totalScore >= 0 && data.totalScore <= 50000000
+        && data.highestLevel is int && data.highestLevel >= 1 && data.highestLevel <= 260
+        && data.totalStars is int && data.totalStars >= 0 && data.totalStars <= 780
+        && data.chauparWins is int && data.chauparWins >= 0 && data.chauparWins <= 100000
+        && data.totalMohurs is int && data.totalMohurs >= 0 && data.totalMohurs <= 50000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUpgradesMap(u) {
+      return u is map
+        && u.keys().hasAll(['talwar', 'bhala', 'katar', 'dhal', 'chetak'])
+        && u.keys().hasOnly(['talwar', 'bhala', 'katar', 'dhal', 'chetak'])
+        && u.talwar is int && u.talwar >= 1 && u.talwar <= 10
+        && u.bhala is int && u.bhala >= 1 && u.bhala <= 10
+        && u.katar is int && u.katar >= 1 && u.katar <= 10
+        && u.dhal is int && u.dhal >= 1 && u.dhal <= 10
+        && u.chetak is int && u.chetak >= 1 && u.chetak <= 10;
+    }
+
+    function isValidGameSave(data) {
+      return data.keys().hasAll(['uid', 'highestUnlocked', 'totalMohurs', 'totalScore', 'chauparWins', 'chauparMatches', 'upgrades', 'levelStars', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'highestUnlocked', 'totalMohurs', 'totalScore', 'chauparWins', 'chauparMatches', 'upgrades', 'levelStars', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.highestUnlocked is int && data.highestUnlocked >= 1 && data.highestUnlocked <= 260
+        && data.totalMohurs is int && data.totalMohurs >= 0 && data.totalMohurs <= 50000000
+        && data.totalScore is int && data.totalScore >= 0 && data.totalScore <= 50000000
+        && data.chauparWins is int && data.chauparWins >= 0 && data.chauparWins <= 100000
+        && data.chauparMatches is int && data.chauparMatches >= 0 && data.chauparMatches <= 100000
+        && isValidUpgradesMap(data.upgrades)
+        && data.levelStars is map && data.levelStars.size() <= 260
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPawnList(arr) {
+      return arr is list && arr.size() == 4
+        && arr[0] is int && arr[0] >= 0 && arr[0] <= 58
+        && arr[1] is int && arr[1] >= 0 && arr[1] <= 58
+        && arr[2] is int && arr[2] >= 0 && arr[2] <= 58
+        && arr[3] is int && arr[3] >= 0 && arr[3] <= 58;
+    }
+
+    function isValidShellList(arr) {
+      return arr is list && arr.size() == 6
+        && arr[0] is bool && arr[1] is bool && arr[2] is bool
+        && arr[3] is bool && arr[4] is bool && arr[5] is bool;
+    }
+
+    function isValidChauparRoom(data) {
+      return data.keys().hasAll(['code', 'hostUid', 'hostName', 'guestUid', 'guestName', 'status', 'turn', 'phase', 'hostPawns', 'guestPawns', 'shells', 'lastRoll', 'lastMessage', 'winnerUid', 'winnerName', 'moveCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'hostUid', 'hostName', 'guestUid', 'guestName', 'status', 'turn', 'phase', 'hostPawns', 'guestPawns', 'shells', 'lastRoll', 'lastMessage', 'winnerUid', 'winnerName', 'moveCount', 'createdAt', 'updatedAt'])
+        && isStr(data.code, 4, 12) && data.code.matches('^[A-Z0-9]+$')
+        && isValidId(data.hostUid)
+        && isStr(data.hostName, 1, 60)
+        && isStr(data.guestUid, 0, 128)
+        && isStr(data.guestName, 0, 60)
+        && data.status in ['waiting', 'playing', 'finished']
+        && data.turn in ['host', 'guest']
+        && data.phase in ['ROLL', 'MOVE']
+        && isValidPawnList(data.hostPawns)
+        && isValidPawnList(data.guestPawns)
+        && isValidShellList(data.shells)
+        && data.lastRoll is int && data.lastRoll >= 0 && data.lastRoll <= 25
+        && isStr(data.lastMessage, 0, 180)
+        && isStr(data.winnerUid, 0, 128)
+        && isStr(data.winnerName, 0, 60)
+        && data.moveCount is int && data.moveCount >= 0 && data.moveCount <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Public global game leaderboard (zero PII)
+    match /game_leaderboard/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if true;
+      allow create: if isValidId(userId)
+        && isPlayerAuthenticated()
+        && request.auth.uid == userId
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isPlayerAuthenticated()
+        && request.auth.uid == userId
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'totalScore', 'highestLevel', 'totalStars', 'chauparWins', 'totalMohurs', 'updatedAt']);
+      allow delete: if isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Private per-user cross-device cloud save
+    match /game_saves/{userId} {
+      allow get: if isValidId(userId) && isPlayerAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isPlayerAuthenticated()
+        && request.auth.uid == userId
+        && isValidGameSave(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isPlayerAuthenticated()
+        && request.auth.uid == userId
+        && isValidGameSave(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['highestUnlocked', 'totalMohurs', 'totalScore', 'chauparWins', 'chauparMatches', 'upgrades', 'levelStars', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Live 2-player online Chaupar multiplayer rooms (zero PII)
+    match /chaupar_rooms/{roomId} {
+      allow get: if isValidId(roomId) && isPlayerAuthenticated();
+      allow list: if isPlayerAuthenticated() && (
+        resource.data.status == 'waiting'
+        || resource.data.hostUid == request.auth.uid
+        || resource.data.guestUid == request.auth.uid
+      );
+      allow create: if isValidId(roomId)
+        && isPlayerAuthenticated()
+        && isValidChauparRoom(incoming())
+        && incoming().code == roomId
+        && incoming().hostUid == request.auth.uid
+        && incoming().guestUid == ''
+        && incoming().guestName == ''
+        && incoming().status == 'waiting'
+        && incoming().winnerUid == ''
+        && incoming().moveCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(roomId)
+        && isPlayerAuthenticated()
+        && isValidChauparRoom(incoming())
+        && incoming().code == existing().code
+        && incoming().hostUid == existing().hostUid
+        && incoming().hostName == existing().hostName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          // Action 1: Guest joins an open waiting room
+          || (
+            existing().status == 'waiting'
+            && existing().guestUid == ''
+            && request.auth.uid != existing().hostUid
+            && incoming().guestUid == request.auth.uid
+            && incoming().status == 'playing'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['guestUid', 'guestName', 'status', 'lastMessage', 'updatedAt'])
+          )
+          // Action 2: Active turn player rolls or moves pawns
+          || (
+            existing().status == 'playing'
+            && ((existing().turn == 'host' && request.auth.uid == existing().hostUid) || (existing().turn == 'guest' && request.auth.uid == existing().guestUid))
+            && incoming().guestUid == existing().guestUid
+            && incoming().guestName == existing().guestName
+            && incoming().moveCount == existing().moveCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['turn', 'phase', 'hostPawns', 'guestPawns', 'shells', 'lastRoll', 'lastMessage', 'status', 'winnerUid', 'winnerName', 'moveCount', 'updatedAt'])
+          )
+          // Action 3: Either participant requests a fresh rematch once finished
+          || (
+            existing().status == 'finished'
+            && (request.auth.uid == existing().hostUid || request.auth.uid == existing().guestUid)
+            && incoming().guestUid == existing().guestUid
+            && incoming().guestName == existing().guestName
+            && incoming().status == 'playing'
+            && incoming().winnerUid == ''
+            && incoming().winnerName == ''
+            && incoming().moveCount == 0
+            && incoming().diff(existing()).affectedKeys().hasOnly(['turn', 'phase', 'hostPawns', 'guestPawns', 'shells', 'lastRoll', 'lastMessage', 'status', 'winnerUid', 'winnerName', 'moveCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(roomId) && isPlayerAuthenticated() && (existing().hostUid == request.auth.uid || isAdmin());
+    }
+  }
+}
